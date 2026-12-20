@@ -30,11 +30,25 @@
         />
 
         <label for="openai-model">모델</label>
+        <select id="openai-model" name="openai-model">
+          <option value="gpt-4o-mini">gpt-4o-mini · 기본, 빠르고 저렴</option>
+          <option value="gpt-6-luna">gpt-6-luna · 최신, 저렴</option>
+          <option value="gpt-4.1-nano">gpt-4.1-nano · 가장 빠르고 저렴</option>
+          <option value="gpt-4.1-mini">gpt-4.1-mini · 빠름, 품질 좋음</option>
+          <option value="gpt-4.1">gpt-4.1 · 고품질</option>
+          <option value="gpt-4o">gpt-4o · 고품질</option>
+          <option value="gpt-5-nano">gpt-5-nano · 추론형, 느림</option>
+          <option value="gpt-5-mini">gpt-5-mini · 추론형, 느림</option>
+          <option value="gpt-5">gpt-5 · 추론형, 가장 느림</option>
+          <option value="custom">직접 입력…</option>
+        </select>
         <input
+          aria-label="직접 입력할 모델 이름"
           autocomplete="off"
-          id="openai-model"
-          name="openai-model"
-          placeholder="gpt-4o-mini"
+          hidden
+          id="custom-model"
+          name="custom-model"
+          placeholder="예: gpt-4o-mini-2024-07-18"
           spellcheck="false"
           type="text"
         />

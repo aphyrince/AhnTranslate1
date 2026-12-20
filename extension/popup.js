@@ -1,6 +1,7 @@
 const form = document.querySelector('#settings-form');
 const apiKeyInput = document.querySelector('#openai-api-key');
-const modelInput = document.querySelector('#openai-model');
+const modelSelect = document.querySelector('#openai-model');
+const customModelInput = document.querySelector('#custom-model');
 const languageSelect = document.querySelector('#target-language');
 const excludeCodeCheckbox = document.querySelector('#exclude-code');
 const preserveEnglishTermsCheckbox = document.querySelector('#preserve-english-terms');
@@ -10,12 +11,48 @@ const translateLabel = document.querySelector('#translate-label');
 const statusMessage = document.querySelector('#status');
 
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+const DEFAULT_MODEL = 'gpt-4o-mini';
+const CUSTOM_MODEL = 'custom';
 
 let savedSettings = null;
 
 function showStatus(message, kind = 'info') {
     statusMessage.textContent = message;
     statusMessage.dataset.kind = kind;
+}
+
+function updateCustomModelVisibility() {
+    const isCustom = modelSelect.value === CUSTOM_MODEL;
+    customModelInput.hidden = !isCustom;
+    customModelInput.required = isCustom;
+}
+
+// 목록에 있는 모델이면 드롭다운에서 고르고, 예전에 직접 입력해 둔 모델이면 '직접 입력'으로 보여 줍니다.
+function showModel(model) {
+    const isListed = Array.from(modelSelect.options).some(
+        (option) => option.value === model && option.value !== CUSTOM_MODEL,
+    );
+    if (isListed) {
+        modelSelect.value = model;
+    } else {
+        modelSelect.value = CUSTOM_MODEL;
+        customModelInput.value = model;
+    }
+    updateCustomModelVisibility();
+}
+
+function readModel() {
+    if (modelSelect.value !== CUSTOM_MODEL) {
+        return modelSelect.value;
+    }
+    const model = customModelInput.value.trim();
+    if (!model) {
+        throw new Error('사용할 모델 이름을 입력해 주세요.');
+    }
+    if (!MODEL_PATTERN.test(model)) {
+        throw new Error('모델 이름 형식이 올바르지 않습니다.');
+    }
+    return model;
 }
 
 function updateTranslateButton() {
@@ -34,9 +71,7 @@ async function loadSettings() {
     if (settings.openaiApiKey) {
         apiKeyInput.value = settings.openaiApiKey;
     }
-    if (settings.openaiModel) {
-        modelInput.value = settings.openaiModel;
-    }
+    showModel(settings.openaiModel || DEFAULT_MODEL);
     if (settings.targetLanguage) {
         languageSelect.value = settings.targetLanguage;
     }
@@ -60,10 +95,7 @@ form.addEventListener('submit', async (event) => {
             throw new Error('OpenAI API 키를 입력해 주세요.');
         }
 
-        const openaiModel = modelInput.value.trim();
-        if (openaiModel && !MODEL_PATTERN.test(openaiModel)) {
-            throw new Error('모델 이름 형식이 올바르지 않습니다.');
-        }
+        const openaiModel = readModel();
 
         const settings = {
             openaiApiKey,
@@ -82,6 +114,13 @@ form.addEventListener('submit', async (event) => {
         showStatus(error instanceof Error ? error.message : '설정을 저장하지 못했습니다.', 'error');
     } finally {
         saveButton.disabled = false;
+    }
+});
+
+modelSelect.addEventListener('change', () => {
+    updateCustomModelVisibility();
+    if (!customModelInput.hidden) {
+        customModelInput.focus();
     }
 });
 

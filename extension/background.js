@@ -1,6 +1,9 @@
 const CONTEXT_MENU_ID = 'ahn-translate-current-page';
 const OPENAI_CHAT_COMPLETIONS_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_MODEL = 'gpt-4o-mini';
+// 추론형 모델은 기본 추론 강도로 두면 번역이 느려지므로, 지원하는 모델에 한해 추론을 끕니다.
+// 이 값을 지원하지 않는 모델에 보내면 요청이 거부되니 문서로 확인한 모델만 넣습니다.
+const REASONING_EFFORT_BY_MODEL = { 'gpt-6-luna': 'none' };
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 3;
 const MAX_SPLIT_DEPTH = 4;
@@ -230,6 +233,7 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
             },
             body: JSON.stringify({
                 model,
+                ...(REASONING_EFFORT_BY_MODEL[model] ? { reasoning_effort: REASONING_EFFORT_BY_MODEL[model] } : {}),
                 messages: [
                     {
                         role: 'system',
