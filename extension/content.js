@@ -157,7 +157,7 @@
                     console.error('Could not request page text translations.', error);
                     entries.forEach(({ node }) => pendingNodes.delete(node));
                     if (active) {
-                        setStatus('번역 서버와 통신하지 못했습니다. 다시 스크롤해 재시도해 주세요.', true);
+                        setStatus('번역기와 통신하지 못했습니다. 다시 스크롤해 재시도해 주세요.', true);
                     }
                     break;
                 }
@@ -179,7 +179,7 @@
                     !result.translations.every((translation) => typeof translation === 'string')
                 ) {
                     entries.forEach(({ node }) => pendingNodes.delete(node));
-                    setStatus('번역 서버가 예상한 형식으로 응답하지 않았습니다.', true);
+                    setStatus('번역 결과가 예상한 형식으로 응답하지 않았습니다.', true);
                     break;
                 }
 
