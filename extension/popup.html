@@ -18,25 +18,25 @@
       </header>
 
       <form id="settings-form">
-        <label for="server-url">내 번역 서버</label>
-        <input
-          autocomplete="url"
-          id="server-url"
-          name="server-url"
-          placeholder="https://my-translator.vercel.app"
-          required
-          spellcheck="false"
-          type="url"
-        />
-
-        <label for="access-token">접근 토큰</label>
+        <label for="openai-api-key">OpenAI API 키</label>
         <input
           autocomplete="off"
-          id="access-token"
-          name="access-token"
-          placeholder="Vercel 환경 변수와 같은 토큰"
+          id="openai-api-key"
+          name="openai-api-key"
+          placeholder="sk-..."
           required
+          spellcheck="false"
           type="password"
+        />
+
+        <label for="openai-model">모델</label>
+        <input
+          autocomplete="off"
+          id="openai-model"
+          name="openai-model"
+          placeholder="gpt-4o-mini"
+          spellcheck="false"
+          type="text"
         />
 
         <label for="target-language">번역 언어</label>
@@ -60,7 +60,7 @@
             영문 단어는 그대로 유지
           </label>
         </fieldset>
-        <button class="save-button" id="save-settings" type="submit">설정 저장 및 서버 연결</button>
+        <button class="save-button" id="save-settings" type="submit">설정 저장</button>
       </form>
 
       <button class="translate-button" disabled id="translate" type="button">
@@ -69,7 +69,7 @@
         <span aria-hidden="true" class="translate-arrow">→</span>
       </button>
 
-      <p aria-live="polite" class="status" id="status" role="status">서버 주소와 접근 토큰을 먼저 저장해 주세요.</p>
+      <p aria-live="polite" class="status" id="status" role="status">OpenAI API 키를 먼저 저장해 주세요.</p>
       <footer>우클릭 메뉴에서도 시작할 수 있어요. 스크롤하면 새 문장도 번역돼요.</footer>
     </main>
     <script src="popup.js"></script>

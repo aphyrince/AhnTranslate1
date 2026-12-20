@@ -1,6 +1,6 @@
 const form = document.querySelector('#settings-form');
-const serverInput = document.querySelector('#server-url');
-const tokenInput = document.querySelector('#access-token');
+const apiKeyInput = document.querySelector('#openai-api-key');
+const modelInput = document.querySelector('#openai-model');
 const languageSelect = document.querySelector('#target-language');
 const excludeCodeCheckbox = document.querySelector('#exclude-code');
 const preserveEnglishTermsCheckbox = document.querySelector('#preserve-english-terms');
@@ -9,41 +9,13 @@ const translateButton = document.querySelector('#translate');
 const translateLabel = document.querySelector('#translate-label');
 const statusMessage = document.querySelector('#status');
 
+const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+
 let savedSettings = null;
 
 function showStatus(message, kind = 'info') {
     statusMessage.textContent = message;
     statusMessage.dataset.kind = kind;
-}
-
-function normalizeServerUrl(value) {
-    let url;
-    try {
-        url = new URL(value.trim());
-    } catch {
-        throw new Error('올바른 서버 주소를 입력해 주세요.');
-    }
-
-    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-
-    if (
-        (url.protocol !== 'https:' && !(isLocal && url.protocol === 'http:')) ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        (url.pathname !== '/' && url.pathname !== '')
-    ) {
-        throw new Error('HTTPS 서버 주소를 입력해 주세요. 로컬 개발은 localhost만 지원해요.');
-    }
-
-    return url.origin;
-}
-
-function ensureServerPermission(serverUrl) {
-    const originPattern = `${new URL(serverUrl).origin}/*`;
-    const permission = { origins: [originPattern] };
-    return chrome.permissions.request(permission);
 }
 
 function updateTranslateButton() {
@@ -52,18 +24,18 @@ function updateTranslateButton() {
 
 async function loadSettings() {
     const settings = await chrome.storage.local.get([
-        'serverUrl',
-        'accessToken',
+        'openaiApiKey',
+        'openaiModel',
         'targetLanguage',
         'excludeCode',
         'preserveEnglishTerms',
     ]);
 
-    if (settings.serverUrl) {
-        serverInput.value = settings.serverUrl;
+    if (settings.openaiApiKey) {
+        apiKeyInput.value = settings.openaiApiKey;
     }
-    if (settings.accessToken) {
-        tokenInput.value = settings.accessToken;
+    if (settings.openaiModel) {
+        modelInput.value = settings.openaiModel;
     }
     if (settings.targetLanguage) {
         languageSelect.value = settings.targetLanguage;
@@ -71,7 +43,7 @@ async function loadSettings() {
     excludeCodeCheckbox.checked = settings.excludeCode !== false;
     preserveEnglishTermsCheckbox.checked = settings.preserveEnglishTerms !== false;
 
-    if (settings.serverUrl && settings.accessToken) {
+    if (settings.openaiApiKey) {
         savedSettings = settings;
         updateTranslateButton();
         showStatus('저장된 설정이 있어요. 현재 화면을 번역해 보세요.');
@@ -83,28 +55,28 @@ form.addEventListener('submit', async (event) => {
     saveButton.disabled = true;
 
     try {
-        const serverUrl = normalizeServerUrl(serverInput.value);
-        const accessToken = tokenInput.value.trim();
-        if (!accessToken) {
-            throw new Error('접근 토큰을 입력해 주세요.');
+        const openaiApiKey = apiKeyInput.value.trim();
+        if (!openaiApiKey) {
+            throw new Error('OpenAI API 키를 입력해 주세요.');
+        }
+
+        const openaiModel = modelInput.value.trim();
+        if (openaiModel && !MODEL_PATTERN.test(openaiModel)) {
+            throw new Error('모델 이름 형식이 올바르지 않습니다.');
         }
 
         const settings = {
-            serverUrl,
-            accessToken,
+            openaiApiKey,
+            openaiModel,
             targetLanguage: languageSelect.value,
             excludeCode: excludeCodeCheckbox.checked,
             preserveEnglishTerms: preserveEnglishTermsCheckbox.checked,
         };
         await chrome.storage.local.set(settings);
+        // 이전 버전(서버 방식)에서 남은 설정은 더 이상 쓰지 않으므로 정리합니다.
+        await chrome.storage.local.remove(['serverUrl', 'accessToken']);
         savedSettings = settings;
         updateTranslateButton();
-
-        const granted = await ensureServerPermission(serverUrl);
-        if (!granted) {
-            showStatus('서버 연결 권한이 필요해요. 번역 버튼을 눌러 다시 허용해 주세요.', 'error');
-            return;
-        }
         showStatus('설정 저장 완료. 현재 화면을 번역해 보세요.', 'success');
     } catch (error) {
         showStatus(error instanceof Error ? error.message : '설정을 저장하지 못했습니다.', 'error');
@@ -123,11 +95,6 @@ translateButton.addEventListener('click', async () => {
     showStatus('현재 페이지의 자동 번역을 시작하고 있어요.');
 
     try {
-        const granted = await ensureServerPermission(savedSettings.serverUrl);
-        if (!granted) {
-            throw new Error('번역 서버에 연결하려면 사이트 접근 권한을 허용해 주세요.');
-        }
-
         const result = await chrome.runtime.sendMessage({ type: 'ahn:start-active-tab' });
         if (typeof result?.error === 'string') {
             throw new Error(result.error);

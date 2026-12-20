@@ -1,11 +1,11 @@
 {
     "manifest_version": 3,
     "name": "결 - 나만의 페이지 번역기",
-    "version": "1.1.0",
-    "description": "지금 보고 있는 웹페이지를 나만의 AI 번역 서버로 번역합니다.",
+    "version": "2.0.0",
+    "description": "지금 보고 있는 웹페이지를 OpenAI API로 바로 번역합니다.",
     "minimum_chrome_version": "105",
     "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
-    "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+    "host_permissions": ["https://api.openai.com/*"],
     "action": {
         "default_title": "결 페이지 번역",
         "default_popup": "popup.html"
