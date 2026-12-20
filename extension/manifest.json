@@ -1,7 +1,7 @@
 {
-    "manifest_version": 3,
+    "manifest_version": 4,
     "name": "결 - 나만의 페이지 번역기",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "description": "지금 보고 있는 웹페이지를 OpenAI API로 바로 번역합니다.",
     "minimum_chrome_version": "105",
     "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
