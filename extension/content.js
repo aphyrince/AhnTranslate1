@@ -9,8 +9,14 @@
     const ignoredParents =
         "script, style, noscript, svg, canvas, template, input, textarea, select, option, button, [contenteditable='true'], [aria-hidden='true'], [translate='no'], [data-ahn-translate-ui]";
     const codeParents = 'code, pre, kbd, samp';
+    const MAX_BATCH_TEXTS = 25;
+    const MAX_BATCH_CHARS = 3_000;
+    const MAX_TEXT_LENGTH = 2_500;
+    const MAX_NODE_ATTEMPTS = 3;
+    const MAX_AUTO_RETRIES = 5;
     const pendingNodes = new WeakSet();
     const translatedNodes = new WeakSet();
+    const failedAttempts = new WeakMap();
     let active = false;
     let targetLanguage = '한국어';
     let excludeCode = true;
@@ -19,6 +25,10 @@
     let scanTimer;
     let observer;
     let translatedCount = 0;
+    let givenUpCount = 0;
+    let consecutiveErrors = 0;
+    let retryTimer;
+    let retryNotBefore = 0;
     let host;
     let statusElement;
     let messageElement;
@@ -60,6 +70,7 @@
         window.removeEventListener('scroll', scheduleScan, true);
         observer?.disconnect();
         clearTimeout(scanTimer);
+        clearTimeout(retryTimer);
         host?.remove();
         host = undefined;
         statusElement = undefined;
@@ -101,9 +112,32 @@
         return visible;
     }
 
-    function isStandaloneEnglishTerm(text) {
-        const trimmed = text.trim();
-        return /^[A-Za-z][A-Za-z0-9]*(?:['’-][A-Za-z]+)?$/.test(trimmed);
+    function isEnglishTerm(text) {
+        return /^[A-Za-z][A-Za-z0-9]*(?:['’-][A-Za-z]+)?$/.test(text.trim());
+    }
+
+    // 영단어 하나짜리 텍스트라도 문장의 일부(예: "<p>Hello <a>world</a>, ...</p>")라면 번역해야
+    // 문장이 반쯤만 번역되지 않습니다. 블록 전체가 그 단어뿐일 때(메뉴, 라벨 등)만 그대로 둡니다.
+    function isStandaloneEnglishTerm(node, core) {
+        if (!isEnglishTerm(core)) {
+            return false;
+        }
+        let block = node.parentElement;
+        while (block && block !== document.body && getComputedStyle(block).display.startsWith('inline')) {
+            block = block.parentElement;
+        }
+        const blockText = (block?.textContent ?? '').trim();
+        return blockText === core || isEnglishTerm(blockText);
+    }
+
+    // 글자가 하나도 없는 조각(구분 기호, 숫자, 아이콘 문자 등)은 번역할 게 없으므로 보내지 않습니다.
+    function hasLetters(text) {
+        return /\p{L}/u.test(text);
+    }
+
+    function splitWhitespace(text) {
+        const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
+        return { leading: match[1], core: match[2], trailing: match[3] };
     }
 
     function collectVisibleEntries() {
@@ -112,29 +146,60 @@
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         let node;
 
-        while (entries.length < 50 && (node = walker.nextNode())) {
+        while (entries.length < MAX_BATCH_TEXTS && (node = walker.nextNode())) {
             const text = node.nodeValue ?? '';
+            const { leading, core, trailing } = splitWhitespace(text);
             if (
-                !text.trim() ||
-                (preserveEnglishTerms && isStandaloneEnglishTerm(text)) ||
-                text.length > 2_500 ||
+                !core ||
+                !hasLetters(core) ||
+                (preserveEnglishTerms && isStandaloneEnglishTerm(node, core)) ||
+                core.length > MAX_TEXT_LENGTH ||
                 pendingNodes.has(node) ||
                 translatedNodes.has(node) ||
-                totalLength + text.length > 12_000 ||
+                (failedAttempts.get(node) ?? 0) >= MAX_NODE_ATTEMPTS ||
                 !isVisible(node)
             ) {
                 continue;
             }
 
-            entries.push({ node, source: text });
-            totalLength += text.length;
+            if (totalLength + core.length > MAX_BATCH_CHARS && entries.length > 0) {
+                break;
+            }
+
+            entries.push({ node, source: text, leading, core, trailing });
+            totalLength += core.length;
         }
 
         return entries;
     }
 
+    function recordFailure(node) {
+        failedAttempts.set(node, (failedAttempts.get(node) ?? 0) + 1);
+    }
+
+    function scheduleRetry(message) {
+        consecutiveErrors += 1;
+        if (consecutiveErrors > MAX_AUTO_RETRIES) {
+            setStatus(`${message} 스크롤하면 다시 시도해요.`, true);
+            return;
+        }
+        const delayMs = Math.min(2_000 * 2 ** (consecutiveErrors - 1), 30_000);
+        retryNotBefore = Date.now() + delayMs;
+        setStatus(`${message} ${Math.round(delayMs / 1_000)}초 후 다시 시도해요.`, true);
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(scheduleScan, delayMs);
+    }
+
+    function showProgress() {
+        setStatus(
+            givenUpCount > 0
+                ? `자동 번역 중 · ${translatedCount}개 문장 (${givenUpCount}개 실패)`
+                : `자동 번역 중 · ${translatedCount}개 문장`,
+        );
+    }
+
     async function processVisibleText() {
-        if (!active || isProcessing || !document.body) {
+        if (!active || isProcessing || !document.body || Date.now() < retryNotBefore) {
             return;
         }
 
@@ -151,48 +216,60 @@
                 try {
                     result = await chrome.runtime.sendMessage({
                         type: 'ahn:translate-texts',
-                        texts: entries.map(({ source }) => source),
+                        texts: entries.map(({ core }) => core),
                     });
                 } catch (error) {
-                    console.error('Could not request page text translations.', error);
                     entries.forEach(({ node }) => pendingNodes.delete(node));
-                    if (active) {
-                        setStatus('번역기와 통신하지 못했습니다. 다시 스크롤해 재시도해 주세요.', true);
+                    if (!active) {
+                        break;
                     }
+                    if (String(error?.message ?? error).includes('Extension context invalidated')) {
+                        setStatus('확장 프로그램이 다시 로드되었습니다. 페이지를 새로고침한 뒤 다시 번역해 주세요.', true);
+                        active = false;
+                        break;
+                    }
+                    console.error('Could not request page text translations.', error);
+                    scheduleRetry('번역기와 통신하지 못했습니다.');
                     break;
                 }
 
+                entries.forEach(({ node }) => pendingNodes.delete(node));
                 if (!active) {
-                    entries.forEach(({ node }) => pendingNodes.delete(node));
                     break;
                 }
 
                 if (typeof result?.error === 'string') {
-                    entries.forEach(({ node }) => pendingNodes.delete(node));
-                    setStatus(result.error, true);
+                    if (result.retryable) {
+                        scheduleRetry(result.error);
+                    } else {
+                        setStatus(result.error, true);
+                    }
                     break;
                 }
 
-                if (
-                    !Array.isArray(result?.translations) ||
-                    result.translations.length !== entries.length ||
-                    !result.translations.every((translation) => typeof translation === 'string')
-                ) {
-                    entries.forEach(({ node }) => pendingNodes.delete(node));
-                    setStatus('번역 결과가 예상한 형식으로 응답하지 않았습니다.', true);
+                if (!Array.isArray(result?.translations) || result.translations.length !== entries.length) {
+                    entries.forEach(({ node }) => recordFailure(node));
+                    scheduleRetry('번역 결과 형식이 올바르지 않습니다.');
                     break;
                 }
 
-                entries.forEach(({ node, source }, index) => {
+                consecutiveErrors = 0;
+                entries.forEach(({ node, source, leading, trailing }, index) => {
                     const translation = result.translations[index];
-                    pendingNodes.delete(node);
-                    if (node.isConnected && node.nodeValue === source && translation.trim()) {
+                    if (typeof translation !== 'string' || !translation.trim()) {
+                        recordFailure(node);
+                        if ((failedAttempts.get(node) ?? 0) === MAX_NODE_ATTEMPTS) {
+                            givenUpCount += 1;
+                        }
+                        return;
+                    }
+                    if (node.isConnected && node.nodeValue === source) {
                         translatedNodes.add(node);
-                        node.nodeValue = translation;
+                        node.nodeValue = leading + translation.trim() + trailing;
                         translatedCount += 1;
                     }
                 });
-                setStatus(`자동 번역 중 · ${translatedCount}개 문장`);
+                showProgress();
             }
         } finally {
             isProcessing = false;
@@ -215,6 +292,8 @@
     function start(language) {
         targetLanguage = language || '한국어';
         active = true;
+        consecutiveErrors = 0;
+        retryNotBefore = 0;
         ensureStatus();
         setStatus('화면에 보이는 문장을 찾는 중...');
         window.removeEventListener('scroll', scheduleScan, true);
