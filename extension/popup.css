@@ -35,7 +35,8 @@ body {
     place-items: center;
     border-radius: 10px;
     background: #194b3c;
-    color: #d9f179;
+    /* color: #d9f179; */
+    color: #fff;
     font-size: 17px;
     font-weight: 700;
 }

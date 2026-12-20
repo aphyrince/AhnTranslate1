@@ -140,7 +140,10 @@ translateButton.addEventListener('click', async () => {
         }
         showStatus('자동 번역을 시작했어요. 스크롤하면 새 문장도 번역돼요.', 'success');
     } catch (error) {
-        showStatus(error instanceof Error ? error.message : '번역 중 문제가 발생했습니다.', 'error');
+        showStatus(
+            error instanceof Error ? error.message : '번역 중 문제가 발생했습니다.',
+            'error',
+        );
     } finally {
         translateButton.disabled = !savedSettings;
         translateLabel.textContent = '현재 웹페이지 번역하기';
@@ -148,5 +151,8 @@ translateButton.addEventListener('click', async () => {
 });
 
 loadSettings().catch((error) => {
-    showStatus(error instanceof Error ? error.message : '저장된 설정을 불러오지 못했습니다.', 'error');
+    showStatus(
+        error instanceof Error ? error.message : '저장된 설정을 불러오지 못했습니다.',
+        'error',
+    );
 });

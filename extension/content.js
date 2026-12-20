@@ -40,7 +40,8 @@
 
         host = document.createElement('div');
         host.dataset.ahnTranslateUi = 'true';
-        host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647;';
+        host.style.cssText =
+            'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647;';
         const shadow = host.attachShadow({ mode: 'closed' });
         const style = document.createElement('style');
         style.textContent =
@@ -123,7 +124,11 @@
             return false;
         }
         let block = node.parentElement;
-        while (block && block !== document.body && getComputedStyle(block).display.startsWith('inline')) {
+        while (
+            block &&
+            block !== document.body &&
+            getComputedStyle(block).display.startsWith('inline')
+        ) {
             block = block.parentElement;
         }
         const blockText = (block?.textContent ?? '').trim();
@@ -224,7 +229,10 @@
                         break;
                     }
                     if (String(error?.message ?? error).includes('Extension context invalidated')) {
-                        setStatus('확장 프로그램이 다시 로드되었습니다. 페이지를 새로고침한 뒤 다시 번역해 주세요.', true);
+                        setStatus(
+                            '확장 프로그램이 다시 로드되었습니다. 페이지를 새로고침한 뒤 다시 번역해 주세요.',
+                            true,
+                        );
                         active = false;
                         break;
                     }
@@ -247,7 +255,10 @@
                     break;
                 }
 
-                if (!Array.isArray(result?.translations) || result.translations.length !== entries.length) {
+                if (
+                    !Array.isArray(result?.translations) ||
+                    result.translations.length !== entries.length
+                ) {
                     entries.forEach(({ node }) => recordFailure(node));
                     scheduleRetry('번역 결과 형식이 올바르지 않습니다.');
                     break;
@@ -301,7 +312,11 @@
         observer?.disconnect();
         observer = new MutationObserver(scheduleScan);
         if (document.documentElement) {
-            observer.observe(document.documentElement, { childList: true, characterData: true, subtree: true });
+            observer.observe(document.documentElement, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            });
         }
         scheduleScan();
         return { started: true, targetLanguage };

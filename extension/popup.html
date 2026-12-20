@@ -9,16 +9,34 @@
   <body>
     <main class="popup">
       <header class="header">
-        <span aria-hidden="true" class="logo">결</span>
+        <span aria-hidden="true" class="logo"
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-languages preview-icon"
+          >
+            <path d="m5 8 6 6" />
+            <path d="m4 14 6-6 2-3" />
+            <path d="M2 5h12" />
+            <path d="M7 2h1" />
+            <path d="m22 22-5-10-5 10" />
+            <path d="M14 18h6" /></svg
+        ></span>
         <div>
-          <h1>페이지 번역</h1>
-          <p>지금 보이는 문장부터 자연스럽게</p>
+          <h1>결</h1>
+          <p>Gyeol - Page Translator</p>
         </div>
-        <span class="sparkle" aria-hidden="true">✳</span>
       </header>
 
       <form id="settings-form">
-        <label for="openai-api-key">OpenAI API 키</label>
+        <label for="openai-api-key">ChatGPT API Key</label>
         <input
           autocomplete="off"
           id="openai-api-key"
@@ -29,18 +47,11 @@
           type="password"
         />
 
-        <label for="openai-model">모델</label>
+        <label for="openai-model">Model</label>
         <select id="openai-model" name="openai-model">
-          <option value="gpt-4o-mini">gpt-4o-mini · 기본, 빠르고 저렴</option>
-          <option value="gpt-6-luna">gpt-6-luna · 최신, 저렴</option>
-          <option value="gpt-4.1-nano">gpt-4.1-nano · 가장 빠르고 저렴</option>
-          <option value="gpt-4.1-mini">gpt-4.1-mini · 빠름, 품질 좋음</option>
-          <option value="gpt-4.1">gpt-4.1 · 고품질</option>
-          <option value="gpt-4o">gpt-4o · 고품질</option>
-          <option value="gpt-5-nano">gpt-5-nano · 추론형, 느림</option>
-          <option value="gpt-5-mini">gpt-5-mini · 추론형, 느림</option>
-          <option value="gpt-5">gpt-5 · 추론형, 가장 느림</option>
-          <option value="custom">직접 입력…</option>
+          <option value="gpt-4o-mini">gpt-4o-mini</option>
+          <option value="gpt-6-luna">gpt-6-luna</option>
+          <option value="custom">manually enter…</option>
         </select>
         <input
           aria-label="직접 입력할 모델 이름"
@@ -53,38 +64,60 @@
           type="text"
         />
 
-        <label for="target-language">번역 언어</label>
+        <label for="target-language">Translate to</label>
         <select id="target-language" name="target-language">
           <option value="한국어">한국어</option>
-          <option value="영어">영어</option>
-          <option value="일본어">일본어</option>
-          <option value="중국어 간체">중국어 간체</option>
-          <option value="프랑스어">프랑스어</option>
-          <option value="스페인어">스페인어</option>
-          <option value="독일어">독일어</option>
+          <option value="영어">English</option>
+          <option value="일본어">日本語</option>
+          <option value="중국어 간체">简体中文</option>
+          <option value="프랑스어">Français</option>
+          <option value="스페인어">Español</option>
+          <option value="독일어">Deutsch</option>
         </select>
         <fieldset class="translation-options">
-          <legend>번역 대상</legend>
+          <legend>Option</legend>
           <label class="option">
             <input id="exclude-code" name="exclude-code" type="checkbox" checked />
-            코드 영역 제외
+            Exclude code blocks
           </label>
           <label class="option">
-            <input id="preserve-english-terms" name="preserve-english-terms" type="checkbox" checked />
-            영문 단어는 그대로 유지
+            <input
+              id="preserve-english-terms"
+              name="preserve-english-terms"
+              type="checkbox"
+              checked
+            />
+            Keep English words
           </label>
         </fieldset>
-        <button class="save-button" id="save-settings" type="submit">설정 저장</button>
+        <button class="save-button" id="save-settings" type="submit">Config Save</button>
       </form>
 
       <button class="translate-button" disabled id="translate" type="button">
         <span aria-hidden="true" class="translate-icon">✳</span>
-        <span id="translate-label">현재 웹페이지 번역하기</span>
-        <span aria-hidden="true" class="translate-arrow">→</span>
+        <span id="translate-label">Translate this page</span>
+        <span aria-hidden="true" class="translate-arrow"
+          ><svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-play preview-icon"
+          >
+            <path
+              d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+            /></svg
+        ></span>
       </button>
 
-      <p aria-live="polite" class="status" id="status" role="status">OpenAI API 키를 먼저 저장해 주세요.</p>
-      <footer>우클릭 메뉴에서도 시작할 수 있어요. 스크롤하면 새 문장도 번역돼요.</footer>
+      <p aria-live="polite" class="status" id="status" role="status">
+        OpenAI API 키를 먼저 저장해 주세요.
+      </p>
     </main>
     <script src="popup.js"></script>
   </body>

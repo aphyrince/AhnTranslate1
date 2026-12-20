@@ -10,12 +10,23 @@ const MAX_SPLIT_DEPTH = 4;
 const MAX_TEXTS = 50;
 const MAX_TEXT_LENGTH = 2_500;
 const MAX_TOTAL_TEXT_LENGTH = 12_000;
-const TARGET_LANGUAGES = new Set(['한국어', '영어', '일본어', '중국어 간체', '프랑스어', '스페인어', '독일어']);
+const TARGET_LANGUAGES = new Set([
+    '한국어',
+    '영어',
+    '일본어',
+    '중국어 간체',
+    '프랑스어',
+    '스페인어',
+    '독일어',
+]);
 
 chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.removeAll(() => {
         if (chrome.runtime.lastError) {
-            console.error('Could not reset the translation context menu.', chrome.runtime.lastError.message);
+            console.error(
+                'Could not reset the translation context menu.',
+                chrome.runtime.lastError.message,
+            );
             return;
         }
 
@@ -27,7 +38,10 @@ chrome.runtime.onInstalled.addListener(() => {
             },
             () => {
                 if (chrome.runtime.lastError) {
-                    console.error('Could not create the translation context menu.', chrome.runtime.lastError.message);
+                    console.error(
+                        'Could not create the translation context menu.',
+                        chrome.runtime.lastError.message,
+                    );
                 }
             },
         );
@@ -57,7 +71,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             })
             .then(sendResponse)
             .catch((error) => {
-                sendResponse({ error: error instanceof Error ? error.message : '번역을 시작하지 못했습니다.' });
+                sendResponse({
+                    error: error instanceof Error ? error.message : '번역을 시작하지 못했습니다.',
+                });
             });
         return true;
     }
@@ -66,7 +82,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         translateTexts(message.texts)
             .then(sendResponse)
             .catch((error) => {
-                sendResponse({ error: error instanceof Error ? error.message : '번역 요청에 실패했습니다.' });
+                sendResponse({
+                    error: error instanceof Error ? error.message : '번역 요청에 실패했습니다.',
+                });
             });
         return true;
     }
@@ -75,7 +93,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 async function startPageTranslation(tabId) {
-    const settings = await chrome.storage.local.get(['openaiApiKey', 'targetLanguage', 'excludeCode', 'preserveEnglishTerms']);
+    const settings = await chrome.storage.local.get([
+        'openaiApiKey',
+        'targetLanguage',
+        'excludeCode',
+        'preserveEnglishTerms',
+    ]);
     if (!settings.openaiApiKey || !settings.targetLanguage) {
         await showPageMessage(tabId, '먼저 확장 프로그램에서 OpenAI API 키를 저장해 주세요.');
         return { error: '먼저 OpenAI API 키를 저장해 주세요.' };
@@ -105,7 +128,6 @@ async function showPageMessage(tabId, error) {
     }
 }
 
-
 class TranslationError extends Error {
     constructor(message, { retryable = false, retryAfterMs } = {}) {
         super(message);
@@ -126,7 +148,12 @@ const SYSTEM_PROMPT_BASE =
     'Preserve meaning, tone, and names.';
 
 async function translateTexts(texts) {
-    const settings = await chrome.storage.local.get(['openaiApiKey', 'openaiModel', 'targetLanguage', 'preserveEnglishTerms']);
+    const settings = await chrome.storage.local.get([
+        'openaiApiKey',
+        'openaiModel',
+        'targetLanguage',
+        'preserveEnglishTerms',
+    ]);
     if (!settings.openaiApiKey || !settings.targetLanguage) {
         return { error: '번역 설정이 없습니다. 확장 프로그램에서 OpenAI API 키를 저장해 주세요.' };
     }
@@ -135,7 +162,12 @@ async function translateTexts(texts) {
         !Array.isArray(texts) ||
         texts.length === 0 ||
         texts.length > MAX_TEXTS ||
-        !texts.every((text) => typeof text === 'string' && text.trim().length > 0 && text.length <= MAX_TEXT_LENGTH)
+        !texts.every(
+            (text) =>
+                typeof text === 'string' &&
+                text.trim().length > 0 &&
+                text.length <= MAX_TEXT_LENGTH,
+        )
     ) {
         return { error: '번역할 텍스트 형식이 올바르지 않습니다.' };
     }
@@ -168,7 +200,9 @@ async function translateTexts(texts) {
         let failure = error;
         if (!(failure instanceof TranslationError)) {
             console.error('Unexpected translation failure.', failure);
-            failure = new TranslationError('번역 중 알 수 없는 오류가 발생했습니다.', { retryable: true });
+            failure = new TranslationError('번역 중 알 수 없는 오류가 발생했습니다.', {
+                retryable: true,
+            });
         }
         // 일부라도 번역됐다면 그 결과는 살리고, 나머지는 null로 돌려줘 페이지에서 다시 시도하게 합니다.
         if (results.some((translation) => translation !== null)) {
@@ -213,7 +247,11 @@ async function requestWithRetry(options, items) {
         try {
             return await requestTranslations(options, items);
         } catch (error) {
-            if (!(error instanceof TranslationError) || !error.retryable || attempt >= MAX_ATTEMPTS) {
+            if (
+                !(error instanceof TranslationError) ||
+                !error.retryable ||
+                attempt >= MAX_ATTEMPTS
+            ) {
                 throw error;
             }
             const backoffMs = 1_000 * 2 ** (attempt - 1);
@@ -233,7 +271,9 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
             },
             body: JSON.stringify({
                 model,
-                ...(REASONING_EFFORT_BY_MODEL[model] ? { reasoning_effort: REASONING_EFFORT_BY_MODEL[model] } : {}),
+                ...(REASONING_EFFORT_BY_MODEL[model]
+                    ? { reasoning_effort: REASONING_EFFORT_BY_MODEL[model] }
+                    : {}),
                 messages: [
                     {
                         role: 'system',
@@ -283,7 +323,9 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
             throw new TranslationError('번역 요청 시간이 초과되었습니다.', { retryable: true });
         }
         console.error('OpenAI translation request failed.', error);
-        throw new TranslationError('OpenAI에 연결하지 못했습니다. 네트워크를 확인해 주세요.', { retryable: true });
+        throw new TranslationError('OpenAI에 연결하지 못했습니다. 네트워크를 확인해 주세요.', {
+            retryable: true,
+        });
     }
 
     let result;
@@ -295,7 +337,10 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
     }
 
     if (!response.ok) {
-        console.error('OpenAI translation returned an error.', { status: response.status, error: result?.error });
+        console.error('OpenAI translation returned an error.', {
+            status: response.status,
+            error: result?.error,
+        });
         throw describeOpenAiError(response, result);
     }
 
@@ -316,7 +361,11 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
     const validIds = new Set(items.map(({ id }) => id));
     if (Array.isArray(parsed?.translations)) {
         for (const entry of parsed.translations) {
-            if (validIds.has(entry?.id) && typeof entry.text === 'string' && !translations.has(entry.id)) {
+            if (
+                validIds.has(entry?.id) &&
+                typeof entry.text === 'string' &&
+                !translations.has(entry.id)
+            ) {
                 translations.set(entry.id, entry.text);
             }
         }
@@ -327,28 +376,40 @@ async function requestTranslations({ apiKey, model, targetLanguage, preserveEngl
 function describeOpenAiError(response, result) {
     const { status } = response;
     const code = result?.error?.code;
-    const detail = typeof result?.error?.message === 'string' ? result.error.message.slice(0, 200) : '';
+    const detail =
+        typeof result?.error?.message === 'string' ? result.error.message.slice(0, 200) : '';
 
     if (status === 401) {
-        return new TranslationError('OpenAI API 키가 올바르지 않습니다. 확장 프로그램에서 키를 확인해 주세요.');
+        return new TranslationError(
+            'OpenAI API 키가 올바르지 않습니다. 확장 프로그램에서 키를 확인해 주세요.',
+        );
     }
     if (status === 429 && code === 'insufficient_quota') {
-        return new TranslationError('OpenAI 계정의 크레딧이나 사용 한도가 부족합니다. 결제 설정을 확인해 주세요.');
+        return new TranslationError(
+            'OpenAI 계정의 크레딧이나 사용 한도가 부족합니다. 결제 설정을 확인해 주세요.',
+        );
     }
     if (status === 429) {
         const retryAfterSeconds = Number(response.headers.get('retry-after'));
         return new TranslationError('OpenAI 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.', {
             retryable: true,
-            retryAfterMs: Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? retryAfterSeconds * 1_000 : undefined,
+            retryAfterMs:
+                Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+                    ? retryAfterSeconds * 1_000
+                    : undefined,
         });
     }
     if (status === 404 || code === 'model_not_found') {
         return new TranslationError('설정한 모델을 사용할 수 없습니다. 모델 이름을 확인해 주세요.');
     }
     if (status >= 500 || status === 408 || status === 409) {
-        return new TranslationError(`OpenAI 서버에 일시적인 문제가 있습니다 (${status}).`, { retryable: true });
+        return new TranslationError(`OpenAI 서버에 일시적인 문제가 있습니다 (${status}).`, {
+            retryable: true,
+        });
     }
-    return new TranslationError(`번역 요청이 거부되었습니다 (${status})${detail ? `: ${detail}` : ''}`);
+    return new TranslationError(
+        `번역 요청이 거부되었습니다 (${status})${detail ? `: ${detail}` : ''}`,
+    );
 }
 
 function sleep(ms) {
